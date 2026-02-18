@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mushroom Revenge</title>
+    <!-- Подключаем движок Phaser и SDK Телеграма -->
+    <script src="https://cdn.jsdelivr.net"></script>
+    <script src="https://telegram.org"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; }
+        canvas { display: block; margin: 0 auto; }
+    </style>
+</head>
+<body>
+<script>
+    // Инициализация Telegram Mini App
+    const tg = window.Telegram.WebApp;
+    tg.expand(); // Развернуть на весь экран
+
+    const config = {
+        type: Phaser.AUTO,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        physics: {
+            default: 'arcade',
+            arcade: { gravity: { y: 800 }, debug: false }
+        },
+        scene: { preload: preload, create: create, update: update }
+    };
+
+    const game = new Phaser.Game(config);
+    let player, marios, score = 0, scoreText;
+
+    function preload() {
+        // Здесь можно загрузить свои картинки. Пока используем цветные квадраты.
+        // Чтобы заменить на свои: this.load.image('mushroom', 'assets/mushroom.png');
+    }
+
+    function create() {
+        // Создаем фон
+        this.add.rectangle(0, 0, config.width, config.height, 0x87CEEB).setOrigin(0);
+
+        // Наш герой - Грибок (коричневый квадрат)
+        player = this.add.rectangle(100, config.height - 100, 40, 40, 0x8B4513);
+        this.physics.add.existing(player);
+        player.body.setCollideWorldBounds(true);
+
+        // Группа для Марио (красные квадраты)
+        marios = this.physics.add.group();
+
+        // Спавн Марио каждые 1.5 секунды
+        this.time.addEvent({
+            delay: 1500,
+            callback: spawnMario,
+            callbackScope: this,
+            loop: true
+        });
+
+        // Счет
+        scoreText = this.add.text(20, 20, 'Счет: 0', { fontSize: '24px', fill: '#000' });
+
+        // Управление для тачскрина (прыжок)
+        this.input.on('pointerdown', () => {
+            if (player.body.blocked.down) {
+                player.body.setVelocityY(-500);
+            }
+        });
+
+        // Коллизия: прыжок сверху на Марио
+        this.physics.add.overlap(player, marios, hitMario, null, this);
+    }
+
+    function spawnMario() {
+        let x = config.width + 50;
+        let mario = this.add.rectangle(x, config.height - 50, 40, 60, 0xFF0000);
+        marios.add(mario);
+        this.physics.add.existing(mario);
+        mario.body.setVelocityX(-200); // Марио бежит на грибок
+    }
+
+    function hitMario(player, mario) {
+        // Проверка: грибок падает сверху?
+        if (player.body.velocity.y > 0 && player.y < mario.y - 20) {
+            mario.destroy();
+            score += 1;
+            scoreText.setText('Счет: ' + score);
+            player.body.setVelocityY(-300); // Небольшой отскок вверх
+            tg.HapticFeedback.impactOccurred('medium'); // Вибрация в ТГ!
+        } else {
+            // Если врезался боком - проиграл
+            this.scene.restart();
+            score = 0;
+        }
+    }
+
+    function update() {
+        // Удаляем Марио, которые убежали за экран
+        marios.getChildren().forEach(mario => {
+            if (mario.x < -50) mario.destroy();
+        });
+    }
+</script>
+</body>
+</html>
